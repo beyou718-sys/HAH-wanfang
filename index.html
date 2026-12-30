@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HAH ｜ 萬芳在宅照護</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7f8;color:#193954;font:15px/1.6 "Microsoft JhengHei",sans-serif}header,section,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:white;padding:17px 5%;border-bottom:1px solid #dce6eb}b{font-size:19px}i{font: bold 26px Arial;background:#097d78;color:white;border-radius:11px;padding:4px 10px}small{color:#637984}main{width:min(1100px,92%);margin:32px auto}section{justify-content:space-between}button,input,select,textarea{font:inherit;border:1px solid #d6e1e6;background:white;color:inherit;border-radius:9px;padding:9px 15px}button{cursor:pointer;font-weight:bold}button:hover,.active{background:#e4f5f1;color:#006f66;border-color:#77bab1}.primary{background:#087970;color:white;border:none}.primary:hover{background:#075950;color:white}button:disabled{opacity:.55}h1,h2,p{margin:0 0 12px}nav{margin:24px 0}nav button{flex:1;text-align:left;padding:17px;min-width:120px}strong{display:block;font-size:30px}article,dialog{background:white;border:1px solid #dee8ec;border-radius:16px;overflow:auto;box-shadow:0 5px 18px #17384d06}article .row{padding:18px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}td,th{padding:16px;border-top:1px solid #edf1f4}th{background:#f8fafb;color:#586f80;font-size:13px}span{background:#def4ed;color:#067669;border-radius:22px;padding:5px 11px;font-size:13px}.wait{background:#fff1d7;color:#905a10}.end{background:#edf1f6;color:#667685}.late{color:#be492e}dialog{width:min(480px,95%);padding:25px;color:inherit}dialog::backdrop{background:#112f4566}label{display:block;margin-bottom:12px}label>*{display:block;width:100%;margin-top:4px}aside{border-left:3px solid #70beb3;padding:8px 14px;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}footer{margin-top:20px;color:#657986}#msg{color:#ac3625} 
+</style>
+<header><i>+</i><b>HAH ｜ 在宅照護</b><span>串接測試版</span></header>
+<main style="max-width:760px"><h1>個案管理</h1>
+<article style="padding:25px">
+<form id="login"><h2>登入 Supabase</h2><label>電子郵件<input type="email" name="email" required></label><label>密碼<input name="password" type="password" required></label><button class="primary">登入</button> <button name="signup" value="yes">註冊測試帳號</button></form>
+<div id="panel" hidden><section><h2>我的個案</h2><button onclick="location.reload()">登出</button></section>
+<form id="add" class="row"><input name="code" required maxlength="40" placeholder="個案代號"><input name="alias" required maxlength="60" placeholder="測試稱呼"><button class="primary">＋ 新增</button></form>
+<table><thead><tr><th>代號</th><th>稱呼</th><th>建立時間</th></tr></thead><tbody></tbody></table><br><button onclick="refresh()">重新讀取</button></div>
+<p id="msg" role="status"></p></article><footer>僅供串接測試，請勿輸入真實病患資料。每個帳號只能查看自己新增的資料。</footer></main>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s),say=s=>$('#msg').textContent=s
+let token=''
+async function api(path,body){
+ const r=await fetch(url+path,{method:body?'POST':'GET',headers:{apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined})
+ const data=await r.json().catch(()=>null)
+ if(!r.ok)throw Error(data?.code==='23505'?'代號已存在':data?.msg||data?.message||'HTTP '+r.status)
+ return data
+}
+async function refresh(){
+ try{
+ const rows=await api('/rest/v1/hah_cases?select=code,alias,created_at&order=created_at.desc')
+ $('tbody').replaceChildren()
+ for(const r of rows){const tr=$('tbody').insertRow();for(const v of [r.code,r.alias,new Date(r.created_at).toLocaleString('zh-TW')])tr.insertCell().textContent=v}
+ say('已從 Supabase 讀取 '+rows.length+' 筆個案')
+ }catch(e){say('讀取失敗 · '+e.message)}
+}
+for(const f of document.forms)f.onsubmit=async e=>{
+ e.preventDefault()
+ const d=Object.fromEntries(new FormData(f))
+ const btn=e.submitter
+ if(btn)btn.disabled=true
+ say('處理中…')
+ try{
+ if(f.id==='login'){
+ const session=await api('/auth/v1/'+(btn?.name==='signup'?'signup':'token?grant_type=password'),d)
+ if(!session.access_token)return say('請查收認證信，完成認證後回到此頁登入。')
+ token=session.access_token;f.hidden=true;$('#panel').hidden=false
+ }else await api('/rest/v1/hah_cases',d)
+ f.reset();await refresh()
+ }catch(err){say(err.message)}finally{if(btn)btn.disabled=false}
+}
+</script></html>
